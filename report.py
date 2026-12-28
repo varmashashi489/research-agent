@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from safety import contains_secret
 from agent import ModelUnavailable, generate, run_agent, with_backup_models
 
 load_dotenv()
@@ -54,7 +55,10 @@ def write_report(topic: str, findings: str, sources: list[str], log=print) -> st
 
     # The Sources list is built by our code, so links can never be invented.
     lines = "\n".join(f"{i}. <{url}>" for i, url in enumerate(sources, 1))
-    return f"{body}\n\n## Sources\n\n{lines}\n"
+    markdown = f"{body}\n\n## Sources\n\n{lines}\n"
+    if contains_secret(markdown):
+        raise RuntimeError("Report blocked: it contained one of your API keys.")
+    return markdown
 
 
 def save_report(topic: str, markdown: str) -> str:
@@ -100,6 +104,10 @@ if __name__ == "__main__":
     try:
         path, markdown = make_report(topic, resume=resume)
     except ModelUnavailable as err:
+        sys.exit(f"\n{err}")
+    except ValueError as err:
+        sys.exit(f"\n{err}")
+    except RuntimeError as err:
         sys.exit(f"\n{err}")
     except FileNotFoundError:
         sys.exit("No saved research found. Run: python report.py \"your topic\"")

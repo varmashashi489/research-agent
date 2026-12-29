@@ -1,8 +1,10 @@
 """Stage 6: the web interface. Run with:  streamlit run app.py"""
+import base64
 import glob
 import hmac
 import html
 import os
+from pathlib import Path
 
 import streamlit as st
 
@@ -32,7 +34,12 @@ PAGES = {"home": "Home", "research": "My Research", "library": "Library", "about
 PAGE_ICONS = {"home": "home", "research": "research", "library": "library", "about": "about",
               "settings": "settings", "landing": "sparkle"}
 
-st.set_page_config(page_title="ResearchAgent", page_icon="✦", layout="wide")
+ASSETS = Path(__file__).parent / "assets"
+LOGO_FILE, FAVICON_FILE = ASSETS / "ra_logo.png", ASSETS / "favicon.png"
+# The RA logo is embedded in the page, so it always shows. Without the file, the app falls back to a plain name.
+RA_URI = ("data:image/png;base64," + base64.b64encode(LOGO_FILE.read_bytes()).decode()) if LOGO_FILE.exists() else ""
+
+st.set_page_config(page_title="ResearchAgent", page_icon=str(FAVICON_FILE) if FAVICON_FILE.exists() else "🔎", layout="wide")
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
@@ -58,6 +65,8 @@ button[data-testid^="stBaseButton-primary"] { border-radius: 14px; border: 0; fo
 .hero { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; margin: .5rem 0 0; }
 .hero span, .logo span { background: linear-gradient(90deg, #a78bfa, #60a5fa); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo { font-size: 1.3rem; font-weight: 800; padding: .3rem 0 1rem; display: flex; align-items: center; gap: .6rem; }
+.ra { height: 40px; width: auto; filter: drop-shadow(0 0 10px #6d8bff77); }
+.ra.big { height: 58px; }
 .ttl { display: flex; align-items: center; gap: .8rem; font-weight: 800; margin: .4rem 0 .6rem; }
 .ttl.big { font-size: 2.1rem; }
 .ttl.mid { font-size: 1.7rem; }
@@ -84,9 +93,15 @@ st.markdown("<style>" + "".join(
     f' background: url("{data_uri(PAGE_ICONS[page])}") center / contain no-repeat; }}' for page in PAGES) + "</style>",
     unsafe_allow_html=True)
 
-LOGO = f'<div class="logo">{icon("sparkle", 30)}<span>ResearchAgent</span></div>'
+RA_IMG = f'<img class="ra" src="{RA_URI}" alt="RA logo">' if RA_URI else ""
+LOGO = f'<div class="logo">{RA_IMG}<span>ResearchAgent</span></div>'
 AVATAR = data_uri("sparkle", 40)
 USER_AVATAR = data_uri("user", 40)
+
+
+def brand_title(text):
+    big_logo = RA_IMG.replace('class="ra"', 'class="ra big"')
+    st.markdown(f'<div class="ttl big">{big_logo}<span>{html.escape(text)}</span></div>', unsafe_allow_html=True)
 
 
 def title(name, text, size="mid", pixels=40):
@@ -276,7 +291,7 @@ def about():
 
 
 def home():
-    title("sparkle", f"Hello, {NAME}" if NAME else "Hello", "big", 46)
+    brand_title(f"Hello, {NAME}" if NAME else "Hello")
     st.markdown('<div class="muted">What would you like to research today?</div>', unsafe_allow_html=True)
     compare = st.session_state.mode == "compare"
     with st.form("ask", border=False):
